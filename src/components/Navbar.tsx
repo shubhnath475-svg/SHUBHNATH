@@ -94,6 +94,7 @@ export default function Navbar() {
         { name: 'Letter Generator', path: '/tools/letter-generator' },
         { name: 'Marksheet Generator', path: '/tools/marksheet-generator' },
         { name: 'PDF Tools', path: '/tools/pdf-tools' },
+        { name: 'Question Paper Generator', path: '/tools/question-paper' },
       ]
     }
   ];

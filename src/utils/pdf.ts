@@ -1,7 +1,7 @@
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 
-export const generatePdf = async (elementId: string, fileName: string) => {
+export const generatePdf = async (elementId: string, fileName: string, format: string = 'a4') => {
   const element = document.getElementById(elementId);
   if (!element) return;
 
@@ -12,7 +12,7 @@ export const generatePdf = async (elementId: string, fileName: string) => {
   });
 
   const imgData = canvas.toDataURL('image/png');
-  const pdf = new jsPDF('p', 'mm', 'a4');
+  const pdf = new jsPDF('p', 'mm', format);
   const imgProps = pdf.getImageProperties(imgData);
   const pdfWidth = pdf.internal.pageSize.getWidth();
   const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;

@@ -31,6 +31,7 @@ export default function Tools() {
     { title: "Certificate Generator", description: "Custom certificate design for courses and events.", icon: Award, path: "/tools/certificate-generator", category: "Advanced Tools" },
     { title: "Marksheet Generator", description: "Auto calculate percentage and generate marksheets.", icon: GraduationCap, path: "/tools/marksheet-generator", category: "Advanced Tools" },
     { title: "Letter Generator", description: "Ready formats for leave applications and letters.", icon: FileEdit, path: "/tools/letter-generator", category: "Advanced Tools" },
+    { title: "Question Paper Generator", description: "Create professional exam papers with auto-formatting.", icon: FileText, path: "/tools/question-paper", category: "Advanced Tools" },
     
     // AI Features
     { title: "AI Photo Enhancer", description: "Improve image quality from blur to HD using AI.", icon: ImageIcon, path: "/tools/photo-enhancer", category: "AI Features", isAI: true },

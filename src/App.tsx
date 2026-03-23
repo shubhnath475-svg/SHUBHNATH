@@ -31,6 +31,7 @@ import AiResumeImprover from './tools/AiResumeImprover';
 import AiNotes from './tools/AiNotes';
 import QuizGenerator from './tools/QuizGenerator';
 import ExamCountdown from './tools/ExamCountdown';
+import QuestionPaperGenerator from './tools/QuestionPaperGenerator';
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   const { user, loading } = useFirebase();
@@ -84,6 +85,7 @@ function AppRoutes() {
           <Route path="/tools/ai-notes" element={<ProtectedRoute><AiNotes /></ProtectedRoute>} />
           <Route path="/tools/quiz-generator" element={<ProtectedRoute><QuizGenerator /></ProtectedRoute>} />
           <Route path="/tools/exam-countdown" element={<ProtectedRoute><ExamCountdown /></ProtectedRoute>} />
+          <Route path="/tools/question-paper" element={<ProtectedRoute><QuestionPaperGenerator /></ProtectedRoute>} />
         </Routes>
       </main>
       <Footer />

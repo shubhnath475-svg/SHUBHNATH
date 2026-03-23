@@ -1,9 +1,22 @@
 import { useState } from 'react';
-import { GraduationCap, Download, Plus, Trash2, Calculator, Loader2 } from 'lucide-react';
+import { GraduationCap, Download, Plus, Trash2, Calculator, Loader2, Info } from 'lucide-react';
 import { motion } from 'motion/react';
 import { generatePdf } from '../utils/pdf';
 import { useFirebase } from '../context/FirebaseContext';
 import { recordDownload } from '../firebase';
+
+// Tooltip Component
+const Tooltip = ({ children, text }: { children: React.ReactNode, text: string }) => {
+  return (
+    <div className="relative group inline-block w-full">
+      {children}
+      <div className="absolute z-10 invisible group-hover:visible opacity-0 group-hover:opacity-100 transition-opacity bg-slate-800 text-white text-xs rounded py-1 px-2 -top-8 left-1/2 transform -translate-x-1/2 whitespace-nowrap pointer-events-none">
+        {text}
+        <svg className="absolute text-slate-800 h-2 w-full left-0 top-full" x="0px" y="0px" viewBox="0 0 255 255" xmlSpace="preserve"><polygon className="fill-current" points="0,0 127.5,127.5 255,0"/></svg>
+      </div>
+    </div>
+  );
+};
 
 export default function MarksheetGenerator() {
   const { user } = useFirebase();
@@ -45,6 +58,8 @@ export default function MarksheetGenerator() {
     { name: 'SPEAKING SKILLS', term1: 'C', term2: '' }
   ]);
 
+  const [validationErrors, setValidationErrors] = useState<string[]>([]);
+
   const addSubject = () => setSubjects([...subjects, { name: '', halfYearly: 0, total: 0, grandTotal: 0, max: 60, grade: '' }]);
   const removeSubject = (index: number) => setSubjects(subjects.filter((_, i) => i !== index));
 
@@ -61,7 +76,51 @@ export default function MarksheetGenerator() {
     return 'D';
   };
 
+  const validateInputs = () => {
+    const errors: string[] = [];
+
+    // Date validation
+    const dateRegex = /^(\d{2}\/\d{2}\/\d{4}|\d{4}-\d{2}-\d{2})$/;
+    if (details.dob && !dateRegex.test(details.dob)) {
+      errors.push("Date of Birth must be in DD/MM/YYYY or YYYY-MM-DD format.");
+    }
+
+    // Attendance validation
+    if (details.attendance && !/^\d+\/\d+$/.test(details.attendance)) {
+      errors.push("Attendance must be in 'Obtained/Total' format (e.g., 150/160).");
+    }
+
+    // Subjects validation
+    subjects.forEach((sub, index) => {
+      const subjectName = sub.name || `Subject ${index + 1}`;
+      
+      if (sub.max <= 0) {
+        errors.push(`${subjectName}: Max marks must be greater than 0.`);
+      }
+      if (sub.grandTotal < 0 || sub.grandTotal > sub.max) {
+        errors.push(`${subjectName}: Grand Total (${sub.grandTotal}) must be between 0 and Max Marks (${sub.max}).`);
+      }
+      if (sub.halfYearly < 0 || sub.halfYearly > sub.max) {
+        errors.push(`${subjectName}: Half Yearly marks cannot exceed Max Marks.`);
+      }
+      if (sub.total < 0 || sub.total > sub.max) {
+        errors.push(`${subjectName}: Total marks cannot exceed Max Marks.`);
+      }
+      if (sub.grade && !/^[A-Za-z][+-]?$/.test(sub.grade)) {
+        errors.push(`${subjectName}: Grade must be a valid letter grade (e.g., A+, B, C-).`);
+      }
+    });
+
+    setValidationErrors(errors);
+    return errors.length === 0;
+  };
+
   const handleDownload = async () => {
+    if (!validateInputs()) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
     try {
       setIsDownloading(true);
       await generatePdf('marksheet-preview', `${details.studentName || 'Student'}_Marksheet`);
@@ -96,6 +155,23 @@ export default function MarksheetGenerator() {
         <p className="text-slate-500">Enter subjects and marks to generate a professional marksheet with auto-calculations.</p>
       </div>
 
+      {validationErrors.length > 0 && (
+        <motion.div 
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="mb-8 bg-red-50 border border-red-200 text-red-600 p-6 rounded-2xl shadow-sm"
+        >
+          <h3 className="font-bold mb-2 flex items-center">
+            <Info className="w-5 h-5 mr-2" /> Please fix the following errors:
+          </h3>
+          <ul className="list-disc pl-6 space-y-1 text-sm">
+            {validationErrors.map((err, i) => (
+              <li key={i}>{err}</li>
+            ))}
+          </ul>
+        </motion.div>
+      )}
+
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
         <div className="space-y-8">
           <div className="bg-white p-8 rounded-3xl border border-slate-100 shadow-sm space-y-6">
@@ -103,116 +179,152 @@ export default function MarksheetGenerator() {
               <Calculator className="w-5 h-5 mr-2 text-primary" /> School & Student Details
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <input 
-                placeholder="School Name" 
-                className="px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none"
-                value={details.schoolName}
-                onChange={(e) => setDetails({...details, schoolName: e.target.value})}
-              />
-              <input 
-                placeholder="Affiliation Info" 
-                className="px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none"
-                value={details.affiliation}
-                onChange={(e) => setDetails({...details, affiliation: e.target.value})}
-              />
-              <input 
-                placeholder="Contact Info" 
-                className="px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none"
-                value={details.contact}
-                onChange={(e) => setDetails({...details, contact: e.target.value})}
-              />
-              <input 
-                placeholder="Website" 
-                className="px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none"
-                value={details.website}
-                onChange={(e) => setDetails({...details, website: e.target.value})}
-              />
-              <input 
-                placeholder="Session (e.g. 2019-2020)" 
-                className="px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none"
-                value={details.session}
-                onChange={(e) => setDetails({...details, session: e.target.value})}
-              />
-              <input 
-                placeholder="Class" 
-                className="px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none"
-                value={details.class}
-                onChange={(e) => setDetails({...details, class: e.target.value})}
-              />
-              <input 
-                placeholder="Student Name" 
-                className="px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none"
-                value={details.studentName}
-                onChange={(e) => setDetails({...details, studentName: e.target.value})}
-              />
-              <input 
-                placeholder="Mother's Name" 
-                className="px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none"
-                value={details.motherName}
-                onChange={(e) => setDetails({...details, motherName: e.target.value})}
-              />
-              <input 
-                placeholder="Father's Name" 
-                className="px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none"
-                value={details.fatherName}
-                onChange={(e) => setDetails({...details, fatherName: e.target.value})}
-              />
-              <input 
-                placeholder="Address" 
-                className="px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none"
-                value={details.address}
-                onChange={(e) => setDetails({...details, address: e.target.value})}
-              />
-              <input 
-                placeholder="Roll No" 
-                className="px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none"
-                value={details.rollNo}
-                onChange={(e) => setDetails({...details, rollNo: e.target.value})}
-              />
-              <input 
-                placeholder="Admission No" 
-                className="px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none"
-                value={details.admissionNo}
-                onChange={(e) => setDetails({...details, admissionNo: e.target.value})}
-              />
-              <input 
-                placeholder="Date of Birth" 
-                className="px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none"
-                value={details.dob}
-                onChange={(e) => setDetails({...details, dob: e.target.value})}
-              />
-              <input 
-                placeholder="Attendance (e.g. 0/160)" 
-                className="px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none"
-                value={details.attendance}
-                onChange={(e) => setDetails({...details, attendance: e.target.value})}
-              />
+              <Tooltip text="Enter the full name of the school">
+                <input 
+                  placeholder="School Name" 
+                  className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none"
+                  value={details.schoolName}
+                  onChange={(e) => setDetails({...details, schoolName: e.target.value})}
+                />
+              </Tooltip>
+              <Tooltip text="Enter board affiliation details">
+                <input 
+                  placeholder="Affiliation Info" 
+                  className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none"
+                  value={details.affiliation}
+                  onChange={(e) => setDetails({...details, affiliation: e.target.value})}
+                />
+              </Tooltip>
+              <Tooltip text="Enter phone number and email">
+                <input 
+                  placeholder="Contact Info" 
+                  className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none"
+                  value={details.contact}
+                  onChange={(e) => setDetails({...details, contact: e.target.value})}
+                />
+              </Tooltip>
+              <Tooltip text="Enter school website URL">
+                <input 
+                  placeholder="Website" 
+                  className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none"
+                  value={details.website}
+                  onChange={(e) => setDetails({...details, website: e.target.value})}
+                />
+              </Tooltip>
+              <Tooltip text="Enter the academic year (e.g., 2023-2024)">
+                <input 
+                  placeholder="Session (e.g. 2019-2020)" 
+                  className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none"
+                  value={details.session}
+                  onChange={(e) => setDetails({...details, session: e.target.value})}
+                />
+              </Tooltip>
+              <Tooltip text="Enter the student's class/grade">
+                <input 
+                  placeholder="Class" 
+                  className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none"
+                  value={details.class}
+                  onChange={(e) => setDetails({...details, class: e.target.value})}
+                />
+              </Tooltip>
+              <Tooltip text="Enter the student's full name">
+                <input 
+                  placeholder="Student Name" 
+                  className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none"
+                  value={details.studentName}
+                  onChange={(e) => setDetails({...details, studentName: e.target.value})}
+                />
+              </Tooltip>
+              <Tooltip text="Enter the mother's full name">
+                <input 
+                  placeholder="Mother's Name" 
+                  className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none"
+                  value={details.motherName}
+                  onChange={(e) => setDetails({...details, motherName: e.target.value})}
+                />
+              </Tooltip>
+              <Tooltip text="Enter the father's full name">
+                <input 
+                  placeholder="Father's Name" 
+                  className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none"
+                  value={details.fatherName}
+                  onChange={(e) => setDetails({...details, fatherName: e.target.value})}
+                />
+              </Tooltip>
+              <Tooltip text="Enter the student's residential address">
+                <input 
+                  placeholder="Address" 
+                  className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none"
+                  value={details.address}
+                  onChange={(e) => setDetails({...details, address: e.target.value})}
+                />
+              </Tooltip>
+              <Tooltip text="Enter the student's roll number">
+                <input 
+                  placeholder="Roll No" 
+                  className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none"
+                  value={details.rollNo}
+                  onChange={(e) => setDetails({...details, rollNo: e.target.value})}
+                />
+              </Tooltip>
+              <Tooltip text="Enter the student's admission number">
+                <input 
+                  placeholder="Admission No" 
+                  className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none"
+                  value={details.admissionNo}
+                  onChange={(e) => setDetails({...details, admissionNo: e.target.value})}
+                />
+              </Tooltip>
+              <Tooltip text="Enter the student's date of birth">
+                <input 
+                  placeholder="Date of Birth" 
+                  className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none"
+                  value={details.dob}
+                  onChange={(e) => setDetails({...details, dob: e.target.value})}
+                />
+              </Tooltip>
+              <Tooltip text="Enter attendance record (e.g., 150/160)">
+                <input 
+                  placeholder="Attendance (e.g. 0/160)" 
+                  className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none"
+                  value={details.attendance}
+                  onChange={(e) => setDetails({...details, attendance: e.target.value})}
+                />
+              </Tooltip>
               <div className="col-span-1 md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
                 <div>
-                  <label className="block text-xs font-bold text-slate-500 uppercase mb-2">School Logo</label>
-                  <input 
-                    type="file" 
-                    accept="image/*"
-                    className="w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20"
-                    onChange={(e) => {
-                      if (e.target.files && e.target.files[0]) {
-                        setDetails({...details, logo: URL.createObjectURL(e.target.files[0])});
-                      }
-                    }}
-                  />
+                  <label className="block text-xs font-bold text-slate-500 uppercase mb-2">
+                    School Logo <Info className="w-3 h-3 inline text-slate-400" />
+                  </label>
+                  <Tooltip text="Upload the school's logo image">
+                    <input 
+                      type="file" 
+                      accept="image/*"
+                      className="w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20"
+                      onChange={(e) => {
+                        if (e.target.files && e.target.files[0]) {
+                          setDetails({...details, logo: URL.createObjectURL(e.target.files[0])});
+                        }
+                      }}
+                    />
+                  </Tooltip>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Student Photo</label>
-                  <input 
-                    type="file" 
-                    accept="image/*"
-                    className="w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20"
-                    onChange={(e) => {
-                      if (e.target.files && e.target.files[0]) {
-                        setDetails({...details, photo: URL.createObjectURL(e.target.files[0])});
-                      }
-                    }}
-                  />
+                  <label className="block text-xs font-bold text-slate-500 uppercase mb-2">
+                    Student Photo <Info className="w-3 h-3 inline text-slate-400" />
+                  </label>
+                  <Tooltip text="Upload the student's passport photo">
+                    <input 
+                      type="file" 
+                      accept="image/*"
+                      className="w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20"
+                      onChange={(e) => {
+                        if (e.target.files && e.target.files[0]) {
+                          setDetails({...details, photo: URL.createObjectURL(e.target.files[0])});
+                        }
+                      }}
+                    />
+                  </Tooltip>
                 </div>
               </div>
             </div>
@@ -228,74 +340,90 @@ export default function MarksheetGenerator() {
             <div className="space-y-4">
               {subjects.map((sub, i) => (
                 <div key={i} className="grid grid-cols-7 gap-2 items-center">
-                  <input 
-                    placeholder="Subject" 
-                    className="col-span-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none text-sm"
-                    value={sub.name}
-                    onChange={(e) => {
-                      const newSubs = [...subjects];
-                      newSubs[i].name = e.target.value;
-                      setSubjects(newSubs);
-                    }}
-                  />
-                  <input 
-                    type="number"
-                    placeholder="Half Yearly" 
-                    className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none text-sm"
-                    value={sub.halfYearly}
-                    onChange={(e) => {
-                      const newSubs = [...subjects];
-                      newSubs[i].halfYearly = Number(e.target.value);
-                      setSubjects(newSubs);
-                    }}
-                  />
-                  <input 
-                    type="number"
-                    placeholder="Total" 
-                    className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none text-sm"
-                    value={sub.total}
-                    onChange={(e) => {
-                      const newSubs = [...subjects];
-                      newSubs[i].total = Number(e.target.value);
-                      setSubjects(newSubs);
-                    }}
-                  />
-                  <input 
-                    type="number"
-                    placeholder="Grand Total" 
-                    className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none text-sm"
-                    value={sub.grandTotal}
-                    onChange={(e) => {
-                      const newSubs = [...subjects];
-                      newSubs[i].grandTotal = Number(e.target.value);
-                      setSubjects(newSubs);
-                    }}
-                  />
-                  <input 
-                    type="number"
-                    placeholder="Max" 
-                    className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none text-sm"
-                    value={sub.max}
-                    onChange={(e) => {
-                      const newSubs = [...subjects];
-                      newSubs[i].max = Number(e.target.value);
-                      setSubjects(newSubs);
-                    }}
-                  />
-                  <div className="flex items-center space-x-2">
+                  <div className="col-span-2">
+                    <Tooltip text="Enter the subject name (e.g., Math, Science)">
+                      <input 
+                        placeholder="Subject" 
+                        className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none text-sm"
+                        value={sub.name}
+                        onChange={(e) => {
+                          const newSubs = [...subjects];
+                          newSubs[i].name = e.target.value;
+                          setSubjects(newSubs);
+                        }}
+                      />
+                    </Tooltip>
+                  </div>
+                  <Tooltip text="Marks obtained in Half Yearly exams">
                     <input 
-                      placeholder="Grade" 
-                      className="w-12 px-2 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none text-sm"
-                      value={sub.grade}
+                      type="number"
+                      placeholder="Half Yearly" 
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none text-sm"
+                      value={sub.halfYearly}
                       onChange={(e) => {
                         const newSubs = [...subjects];
-                        newSubs[i].grade = e.target.value;
+                        newSubs[i].halfYearly = Number(e.target.value);
                         setSubjects(newSubs);
                       }}
                     />
-                    <button onClick={() => removeSubject(i)} className="text-red-400 hover:text-red-600">
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                  </Tooltip>
+                  <Tooltip text="Total marks obtained in the subject">
+                    <input 
+                      type="number"
+                      placeholder="Total" 
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none text-sm"
+                      value={sub.total}
+                      onChange={(e) => {
+                        const newSubs = [...subjects];
+                        newSubs[i].total = Number(e.target.value);
+                        setSubjects(newSubs);
+                      }}
+                    />
+                  </Tooltip>
+                  <Tooltip text="Grand total marks obtained">
+                    <input 
+                      type="number"
+                      placeholder="Grand Total" 
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none text-sm"
+                      value={sub.grandTotal}
+                      onChange={(e) => {
+                        const newSubs = [...subjects];
+                        newSubs[i].grandTotal = Number(e.target.value);
+                        setSubjects(newSubs);
+                      }}
+                    />
+                  </Tooltip>
+                  <Tooltip text="Maximum possible marks for this subject">
+                    <input 
+                      type="number"
+                      placeholder="Max" 
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none text-sm"
+                      value={sub.max}
+                      onChange={(e) => {
+                        const newSubs = [...subjects];
+                        newSubs[i].max = Number(e.target.value);
+                        setSubjects(newSubs);
+                      }}
+                    />
+                  </Tooltip>
+                  <div className="flex items-center space-x-2">
+                    <Tooltip text="Grade obtained (e.g., A+, B)">
+                      <input 
+                        placeholder="Grade" 
+                        className="w-12 px-2 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none text-sm"
+                        value={sub.grade}
+                        onChange={(e) => {
+                          const newSubs = [...subjects];
+                          newSubs[i].grade = e.target.value;
+                          setSubjects(newSubs);
+                        }}
+                      />
+                    </Tooltip>
+                    <Tooltip text="Remove this subject">
+                      <button onClick={() => removeSubject(i)} className="text-red-400 hover:text-red-600">
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </Tooltip>
                   </div>
                 </div>
               ))}
@@ -308,42 +436,48 @@ export default function MarksheetGenerator() {
               {coScholastic.map((item, i) => (
                 <div key={i} className="grid grid-cols-3 gap-4 items-center">
                   <span className="text-sm font-bold text-slate-600">{item.name}</span>
-                  <input 
-                    placeholder="Term-I" 
-                    className="px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none text-sm"
-                    value={item.term1}
-                    onChange={(e) => {
-                      const newCo = [...coScholastic];
-                      newCo[i].term1 = e.target.value;
-                      setCoScholastic(newCo);
-                    }}
-                  />
-                  <input 
-                    placeholder="Term-II" 
-                    className="px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none text-sm"
-                    value={item.term2}
-                    onChange={(e) => {
-                      const newCo = [...coScholastic];
-                      newCo[i].term2 = e.target.value;
-                      setCoScholastic(newCo);
-                    }}
-                  />
+                  <Tooltip text={`Enter Term-I grade for ${item.name}`}>
+                    <input 
+                      placeholder="Term-I" 
+                      className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none text-sm"
+                      value={item.term1}
+                      onChange={(e) => {
+                        const newCo = [...coScholastic];
+                        newCo[i].term1 = e.target.value;
+                        setCoScholastic(newCo);
+                      }}
+                    />
+                  </Tooltip>
+                  <Tooltip text={`Enter Term-II grade for ${item.name}`}>
+                    <input 
+                      placeholder="Term-II" 
+                      className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none text-sm"
+                      value={item.term2}
+                      onChange={(e) => {
+                        const newCo = [...coScholastic];
+                        newCo[i].term2 = e.target.value;
+                        setCoScholastic(newCo);
+                      }}
+                    />
+                  </Tooltip>
                 </div>
               ))}
             </div>
           </div>
 
-          <button 
-            onClick={handleDownload}
-            disabled={isDownloading}
-            className="w-full py-4 bg-primary text-white rounded-xl font-bold hover:bg-secondary shadow-lg shadow-primary/20 transition-all flex items-center justify-center disabled:opacity-70 disabled:cursor-not-allowed"
-          >
-            {isDownloading ? (
-              <><Loader2 className="w-5 h-5 mr-2 animate-spin" /> Generating PDF...</>
-            ) : (
-              <><Download className="w-5 h-5 mr-2" /> Download Marksheet PDF</>
-            )}
-          </button>
+          <Tooltip text="Generate and download the marksheet as a PDF file">
+            <button 
+              onClick={handleDownload}
+              disabled={isDownloading}
+              className="w-full py-4 bg-primary text-white rounded-xl font-bold hover:bg-secondary shadow-lg shadow-primary/20 transition-all flex items-center justify-center disabled:opacity-70 disabled:cursor-not-allowed"
+            >
+              {isDownloading ? (
+                <><Loader2 className="w-5 h-5 mr-2 animate-spin" /> Generating PDF...</>
+              ) : (
+                <><Download className="w-5 h-5 mr-2" /> Download Marksheet PDF</>
+              )}
+            </button>
+          </Tooltip>
         </div>
 
         <div className="bg-slate-200 p-4 md:p-8 rounded-[2.5rem] flex items-center justify-center overflow-x-auto">

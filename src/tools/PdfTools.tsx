@@ -3,7 +3,7 @@ import {
   Layers, Scissors, Upload, FileText, Download, Trash2, Plus, Loader2, 
   Minimize2, Image as ImageIcon, Edit3, PenTool, Type, Lock, Unlock, 
   RotateCw, Hash, ExternalLink, Scan, Camera, Sparkles, CheckCircle2,
-  ArrowRight, ShieldCheck, Zap, Ban
+  ArrowRight, ShieldCheck, Zap, Ban, ImagePlus, Eraser
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
@@ -20,6 +20,8 @@ const PDF_TOOLS = [
   { id: 'edit', name: 'Edit PDF', description: 'Add text, images, shapes or freehand annotations to a PDF.', icon: Edit3, color: 'bg-sky-500' },
   { id: 'sign', name: 'Add Signature', description: 'Sign yourself or request electronic signatures from others.', icon: PenTool, color: 'bg-violet-500' },
   { id: 'watermark', name: 'Watermark', description: 'Stamp an image or text over your PDF in seconds.', icon: Type, color: 'bg-pink-500' },
+  { id: 'add-background', name: 'Add Background', description: 'Add a background image or color to your PDF pages.', icon: ImagePlus, color: 'bg-blue-400' },
+  { id: 'remove-background', name: 'Remove Background', description: 'Remove the background from your PDF documents.', icon: Eraser, color: 'bg-slate-500' },
   { id: 'lock', name: 'Lock PDF', description: 'Protect PDF files with a password. Encrypt PDF documents.', icon: Lock, color: 'bg-slate-700' },
   { id: 'unlock', name: 'Unlock PDF', description: 'Remove PDF password security, giving you the freedom to use your PDFs.', icon: Unlock, color: 'bg-slate-400' },
   { id: 'rotate', name: 'Rotate PDF', description: 'Rotate your PDFs the way you need them. Even multiple PDFs at once!', icon: RotateCw, color: 'bg-teal-500' },

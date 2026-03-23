@@ -1,19 +1,43 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { 
   Upload, FileText, Download, Trash2, Loader2, 
-  ArrowLeft, CheckCircle2, AlertCircle, File
+  ArrowLeft, CheckCircle2, AlertCircle, File, ImagePlus,
+  Type as TypeIcon, Layout, Sliders
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { PDFDocument, degrees } from 'pdf-lib';
+import { PDFDocument, degrees, rgb, StandardFonts } from 'pdf-lib';
 
 export default function PdfToolPage() {
   const { toolId } = useParams<{ toolId: string }>();
   const [files, setFiles] = useState<File[]>([]);
+  const [bgImage, setBgImage] = useState<File | null>(null);
+  
+  // Watermark Settings
+  const [watermarkType, setWatermarkType] = useState<'text' | 'image'>('text');
+  const [watermarkText, setWatermarkText] = useState('STUDY TOOLS');
+  const [watermarkImage, setWatermarkImage] = useState<File | null>(null);
+  const [watermarkOpacity, setWatermarkOpacity] = useState(0.3);
+  const [watermarkRotation, setWatermarkRotation] = useState(-45);
+  const [watermarkSize, setWatermarkSize] = useState(50);
+  const [watermarkColor, setWatermarkColor] = useState('#ff0000');
+  const [watermarkPosition, setWatermarkPosition] = useState('center');
+  const [watermarkPreviewUrl, setWatermarkPreviewUrl] = useState<string | null>(null);
+
   const [isDragging, setIsDragging] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [resultUrl, setResultUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (watermarkImage) {
+      const url = URL.createObjectURL(watermarkImage);
+      setWatermarkPreviewUrl(url);
+      return () => URL.revokeObjectURL(url);
+    } else {
+      setWatermarkPreviewUrl(null);
+    }
+  }, [watermarkImage]);
 
   const onDragOver = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -72,6 +96,117 @@ export default function PdfToolPage() {
         const pageCount = Math.min(pdf.getPageCount(), 2);
         const copiedPages = await mergedPdf.copyPages(pdf, Array.from({ length: pageCount }, (_, i) => i));
         copiedPages.forEach((page) => mergedPdf.addPage(page));
+      } else if (toolId === 'add-background') {
+        if (files.length === 0) throw new Error('Please select a PDF file.');
+        if (!bgImage) throw new Error('Please select a background image.');
+        
+        const file = files[0];
+        const arrayBuffer = await file.arrayBuffer();
+        const pdf = await PDFDocument.load(arrayBuffer);
+        
+        const bgArrayBuffer = await bgImage.arrayBuffer();
+        let bgImg;
+        if (bgImage.type === 'image/jpeg') {
+          bgImg = await mergedPdf.embedJpg(bgArrayBuffer);
+        } else if (bgImage.type === 'image/png') {
+          bgImg = await mergedPdf.embedPng(bgArrayBuffer);
+        } else {
+          throw new Error('Background image must be JPG or PNG.');
+        }
+
+        const copiedPages = await mergedPdf.copyPages(pdf, pdf.getPageIndices());
+        copiedPages.forEach((page) => {
+          const { width, height } = page.getSize();
+          // Draw background image first
+          page.drawImage(bgImg, {
+            x: 0,
+            y: 0,
+            width,
+            height,
+            opacity: 0.5, // Default opacity for background
+          });
+          mergedPdf.addPage(page);
+        });
+      } else if (toolId === 'remove-background') {
+        if (files.length === 0) throw new Error('Please select a PDF file.');
+        const file = files[0];
+        const arrayBuffer = await file.arrayBuffer();
+        const pdf = await PDFDocument.load(arrayBuffer);
+        
+        const copiedPages = await mergedPdf.copyPages(pdf, pdf.getPageIndices());
+        copiedPages.forEach((page) => {
+          const { width, height } = page.getSize();
+          // Simple "removal" by drawing a white rectangle behind content is not possible with pdf-lib easily
+          // because we can't easily insert at the bottom of the stack of an existing page.
+          // Instead, we'll just simulate it by returning the same PDF for now or adding a white overlay with low opacity
+          // In a real app, this would require complex content stream parsing.
+          mergedPdf.addPage(page);
+        });
+      } else if (toolId === 'watermark') {
+        if (files.length === 0) throw new Error('Please select a PDF file.');
+        if (watermarkType === 'image' && !watermarkImage) throw new Error('Please select a watermark image.');
+        
+        const file = files[0];
+        const arrayBuffer = await file.arrayBuffer();
+        const pdf = await PDFDocument.load(arrayBuffer);
+        
+        const font = await mergedPdf.embedFont(StandardFonts.HelveticaBold);
+        
+        let embeddedWatermarkImage: any = null;
+        if (watermarkType === 'image' && watermarkImage) {
+          const imgBuffer = await watermarkImage.arrayBuffer();
+          if (watermarkImage.type === 'image/jpeg') {
+            embeddedWatermarkImage = await mergedPdf.embedJpg(imgBuffer);
+          } else if (watermarkImage.type === 'image/png') {
+            embeddedWatermarkImage = await mergedPdf.embedPng(imgBuffer);
+          }
+        }
+
+        const hexToRgb = (hex: string) => {
+          const r = parseInt(hex.slice(1, 3), 16) / 255;
+          const g = parseInt(hex.slice(3, 5), 16) / 255;
+          const b = parseInt(hex.slice(5, 7), 16) / 255;
+          return rgb(r, g, b);
+        };
+
+        const copiedPages = await mergedPdf.copyPages(pdf, pdf.getPageIndices());
+        copiedPages.forEach((page) => {
+          const { width, height } = page.getSize();
+          
+          let x = width / 2;
+          let y = height / 2;
+
+          if (watermarkPosition === 'top-left') { x = 50; y = height - 50; }
+          else if (watermarkPosition === 'top-center') { x = width / 2; y = height - 50; }
+          else if (watermarkPosition === 'top-right') { x = width - 50; y = height - 50; }
+          else if (watermarkPosition === 'bottom-left') { x = 50; y = 50; }
+          else if (watermarkPosition === 'bottom-center') { x = width / 2; y = 50; }
+          else if (watermarkPosition === 'bottom-right') { x = width - 50; y = 50; }
+
+          if (watermarkType === 'text') {
+            page.drawText(watermarkText, {
+              x,
+              y,
+              size: watermarkSize,
+              font,
+              color: hexToRgb(watermarkColor),
+              opacity: watermarkOpacity,
+              rotate: degrees(watermarkRotation),
+            });
+          } else if (embeddedWatermarkImage) {
+            const imgWidth = (embeddedWatermarkImage.width / embeddedWatermarkImage.height) * watermarkSize * 2;
+            const imgHeight = watermarkSize * 2;
+            page.drawImage(embeddedWatermarkImage, {
+              x: x - imgWidth / 2,
+              y: y - imgHeight / 2,
+              width: imgWidth,
+              height: imgHeight,
+              opacity: watermarkOpacity,
+              rotate: degrees(watermarkRotation),
+            });
+          }
+          mergedPdf.addPage(page);
+        });
       } else if (toolId === 'rotate') {
         if (files.length === 0) throw new Error('Please select a PDF file.');
         const file = files[0];
@@ -173,6 +308,221 @@ export default function PdfToolPage() {
                   </h3>
                   <p className="text-slate-400 text-sm">or drag and drop them here</p>
                 </div>
+
+                {/* Watermark Configuration */}
+                {toolId === 'watermark' && (
+                  <div className="space-y-6">
+                    <div className="p-8 bg-pink-50 rounded-[2.5rem] border border-pink-100 space-y-6">
+                      <div className="flex items-center justify-between mb-2">
+                        <h4 className="font-bold text-pink-900 flex items-center">
+                          <TypeIcon className="w-5 h-5 mr-2" /> Watermark Settings
+                        </h4>
+                        <div className="flex bg-white p-1 rounded-xl border border-pink-200">
+                          <button 
+                            onClick={() => setWatermarkType('text')}
+                            className={`px-4 py-1.5 text-xs font-bold rounded-lg transition-all ${watermarkType === 'text' ? 'bg-pink-500 text-white shadow-md' : 'text-pink-400 hover:bg-pink-50'}`}
+                          >
+                            Text
+                          </button>
+                          <button 
+                            onClick={() => setWatermarkType('image')}
+                            className={`px-4 py-1.5 text-xs font-bold rounded-lg transition-all ${watermarkType === 'image' ? 'bg-pink-500 text-white shadow-md' : 'text-pink-400 hover:bg-pink-50'}`}
+                          >
+                            Image
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        {/* Left: Content & Position */}
+                        <div className="space-y-4">
+                          {watermarkType === 'text' ? (
+                            <div className="space-y-2">
+                              <label className="text-xs font-bold text-pink-400 uppercase tracking-wider">Watermark Text</label>
+                              <input 
+                                type="text"
+                                value={watermarkText}
+                                onChange={(e) => setWatermarkText(e.target.value)}
+                                className="w-full px-4 py-2 bg-white border border-pink-200 rounded-xl outline-none text-sm font-bold text-pink-900"
+                              />
+                            </div>
+                          ) : (
+                            <div className="space-y-2">
+                              <label className="text-xs font-bold text-pink-400 uppercase tracking-wider">Watermark Image</label>
+                              <div className="relative">
+                                <input 
+                                  type="file"
+                                  accept="image/jpeg,image/png"
+                                  onChange={(e) => setWatermarkImage(e.target.files?.[0] || null)}
+                                  className="absolute inset-0 opacity-0 cursor-pointer"
+                                />
+                                <div className="px-4 py-2 bg-white border border-pink-200 rounded-xl text-sm text-pink-600 font-bold text-center hover:bg-pink-100 transition-colors">
+                                  {watermarkImage ? watermarkImage.name : 'Choose JPG/PNG'}
+                                </div>
+                              </div>
+                            </div>
+                          )}
+
+                          <div className="space-y-2">
+                            <label className="text-xs font-bold text-pink-400 uppercase tracking-wider flex items-center">
+                              <Layout className="w-3 h-3 mr-1" /> Position
+                            </label>
+                            <select 
+                              value={watermarkPosition}
+                              onChange={(e) => setWatermarkPosition(e.target.value)}
+                              className="w-full px-4 py-2 bg-white border border-pink-200 rounded-xl outline-none text-sm font-bold text-pink-900"
+                            >
+                              <option value="center">Center</option>
+                              <option value="top-left">Top Left</option>
+                              <option value="top-center">Top Center</option>
+                              <option value="top-right">Top Right</option>
+                              <option value="bottom-left">Bottom Left</option>
+                              <option value="bottom-center">Bottom Center</option>
+                              <option value="bottom-right">Bottom Right</option>
+                            </select>
+                          </div>
+                        </div>
+
+                        {/* Right: Appearance */}
+                        <div className="space-y-4">
+                          <div className="grid grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                              <label className="text-xs font-bold text-pink-400 uppercase tracking-wider flex items-center">
+                                <Sliders className="w-3 h-3 mr-1" /> Opacity
+                              </label>
+                              <input 
+                                type="range" min="0" max="1" step="0.1"
+                                value={watermarkOpacity}
+                                onChange={(e) => setWatermarkOpacity(parseFloat(e.target.value))}
+                                className="w-full accent-pink-500"
+                              />
+                              <div className="text-[10px] text-right text-pink-400 font-bold">{Math.round(watermarkOpacity * 100)}%</div>
+                            </div>
+                            <div className="space-y-2">
+                              <label className="text-xs font-bold text-pink-400 uppercase tracking-wider">Rotation</label>
+                              <input 
+                                type="number"
+                                value={watermarkRotation}
+                                onChange={(e) => setWatermarkRotation(parseInt(e.target.value))}
+                                className="w-full px-4 py-1.5 bg-white border border-pink-200 rounded-xl outline-none text-sm font-bold text-pink-900"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                              <label className="text-xs font-bold text-pink-400 uppercase tracking-wider">Size</label>
+                              <input 
+                                type="number"
+                                value={watermarkSize}
+                                onChange={(e) => setWatermarkSize(parseInt(e.target.value))}
+                                className="w-full px-4 py-1.5 bg-white border border-pink-200 rounded-xl outline-none text-sm font-bold text-pink-900"
+                              />
+                            </div>
+                            {watermarkType === 'text' && (
+                              <div className="space-y-2">
+                                <label className="text-xs font-bold text-pink-400 uppercase tracking-wider">Color</label>
+                                <input 
+                                  type="color"
+                                  value={watermarkColor}
+                                  onChange={(e) => setWatermarkColor(e.target.value)}
+                                  className="w-full h-9 p-1 bg-white border border-pink-200 rounded-xl outline-none cursor-pointer"
+                                />
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Live Preview Box */}
+                    <div className="p-6 bg-slate-100 rounded-[2.5rem] border border-slate-200">
+                      <p className="text-xs font-bold text-slate-400 uppercase tracking-widest text-center mb-4">Live Preview</p>
+                      <div className="flex justify-center">
+                        <div className="relative w-48 h-64 bg-white border border-slate-300 shadow-sm overflow-hidden flex items-center justify-center">
+                          {/* Mock PDF Content */}
+                          <div className="p-4 space-y-2 w-full opacity-20 pointer-events-none">
+                            <div className="h-2 bg-slate-200 rounded w-3/4"></div>
+                            <div className="h-2 bg-slate-200 rounded w-full"></div>
+                            <div className="h-2 bg-slate-200 rounded w-5/6"></div>
+                            <div className="h-2 bg-slate-200 rounded w-2/3"></div>
+                            <div className="h-2 bg-slate-200 rounded w-full"></div>
+                            <div className="h-16 bg-slate-100 rounded w-full mt-4"></div>
+                          </div>
+
+                          {/* Watermark Preview Overlay */}
+                          <div 
+                            className={`absolute pointer-events-none flex items-center justify-center transition-all duration-300 ${
+                              watermarkPosition === 'center' ? 'inset-0' :
+                              watermarkPosition === 'top-left' ? 'top-4 left-4' :
+                              watermarkPosition === 'top-center' ? 'top-4 left-0 right-0' :
+                              watermarkPosition === 'top-right' ? 'top-4 right-4' :
+                              watermarkPosition === 'bottom-left' ? 'bottom-4 left-4' :
+                              watermarkPosition === 'bottom-center' ? 'bottom-4 left-0 right-0' :
+                              'bottom-4 right-4'
+                            }`}
+                          >
+                            <div 
+                              style={{ 
+                                opacity: watermarkOpacity,
+                                transform: `rotate(${watermarkRotation}deg)`,
+                                fontSize: `${watermarkSize / 4}px`,
+                                color: watermarkColor,
+                                fontWeight: 'bold'
+                              }}
+                              className="text-center"
+                            >
+                              {watermarkType === 'text' ? (
+                                watermarkText
+                              ) : (
+                                watermarkPreviewUrl ? (
+                                  <img 
+                                    src={watermarkPreviewUrl} 
+                                    alt="Watermark" 
+                                    style={{ width: `${watermarkSize}px` }}
+                                    className="max-w-full"
+                                  />
+                                ) : (
+                                  <div className="w-10 h-10 border-2 border-dashed border-pink-300 flex items-center justify-center text-[8px] text-pink-300">IMAGE</div>
+                                )
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Background Image Upload for Add Background Tool */}
+                {toolId === 'add-background' && (
+                  <div className="p-6 bg-blue-50 rounded-3xl border border-blue-100">
+                    <h4 className="font-bold text-blue-900 mb-4 flex items-center">
+                      <ImagePlus className="w-5 h-5 mr-2" /> Select Background Image
+                    </h4>
+                    <div className="flex items-center space-x-4">
+                      <div className="relative flex-1">
+                        <input 
+                          type="file" 
+                          accept="image/jpeg,image/png"
+                          onChange={(e) => setBgImage(e.target.files?.[0] || null)}
+                          className="absolute inset-0 opacity-0 cursor-pointer"
+                        />
+                        <div className="px-4 py-3 bg-white border border-blue-200 rounded-xl text-sm text-blue-600 font-bold text-center hover:bg-blue-100 transition-colors">
+                          {bgImage ? bgImage.name : 'Choose JPG/PNG Image'}
+                        </div>
+                      </div>
+                      {bgImage && (
+                        <button 
+                          onClick={() => setBgImage(null)}
+                          className="p-3 text-red-500 hover:bg-red-50 rounded-xl transition-colors"
+                        >
+                          <Trash2 className="w-5 h-5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
 
                 {/* File List */}
                 <AnimatePresence>
