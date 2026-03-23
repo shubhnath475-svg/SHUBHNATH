@@ -1,0 +1,7 @@
+{
+  "name": "Study Tools Hub",
+  "description": "A comprehensive suite of digital tools for Indian students, including resume builders, photo makers, AI notes, and more.",
+  "requestFramePermissions": [
+    "camera"
+  ]
+}
