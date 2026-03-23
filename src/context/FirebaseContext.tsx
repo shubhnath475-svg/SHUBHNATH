@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { User, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
-import { doc, getDoc, setDoc, serverTimestamp, onSnapshot, collection, query, orderBy, limit } from 'firebase/firestore';
+import { doc, getDoc, setDoc, serverTimestamp, onSnapshot, collection, query, orderBy, limit, addDoc } from 'firebase/firestore';
 import { auth, db, googleProvider, handleFirestoreError, OperationType } from '../firebase';
 
 interface FirebaseContextType {
@@ -86,14 +86,15 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const recordDownload = async (toolName: string) => {
     if (!user) return;
     try {
-      const downloadRef = doc(collection(db, 'downloads'));
-      await setDoc(downloadRef, {
-        uid: user.uid,
+      const downloadsRef = collection(db, `users/${user.uid}/downloads`);
+      await addDoc(downloadsRef, {
+        userId: user.uid,
         toolName,
-        timestamp: serverTimestamp()
+        fileName: `${toolName}.pdf`,
+        downloadedAt: serverTimestamp()
       });
     } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, 'downloads');
+      handleFirestoreError(error, OperationType.CREATE, `users/${user.uid}/downloads`);
     }
   };
 

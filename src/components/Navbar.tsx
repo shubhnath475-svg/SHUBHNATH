@@ -2,7 +2,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { 
   BookOpen, Menu, X, User, LogOut, LayoutDashboard, 
   Home, Image, Sparkles, Wrench, FileCode, ShoppingCart, 
-  Globe, ChevronDown, ChevronUp, Search, Moon, Sun
+  Globe, ChevronDown, ChevronUp, Search, Moon, Sun, ArrowRight
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -10,6 +10,8 @@ import { useFirebase } from '../context/FirebaseContext';
 
 export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [openSidebarGroup, setOpenSidebarGroup] = useState<string | null>('Product');
   const [isDark, setIsDark] = useState(false);
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
   const location = useLocation();
@@ -40,7 +42,7 @@ export default function Navbar() {
 
   // Lock body scroll when menu is open
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen || isSidebarOpen) {
       document.body.style.overflow = 'hidden';
     } else {
       document.body.style.overflow = 'unset';
@@ -48,10 +50,14 @@ export default function Navbar() {
     return () => {
       document.body.style.overflow = 'unset';
     };
-  }, [isOpen]);
+  }, [isOpen, isSidebarOpen]);
 
   const toggleDropdown = (name: string) => {
     setOpenDropdown(openDropdown === name ? null : name);
+  };
+
+  const toggleSidebarGroup = (name: string) => {
+    setOpenSidebarGroup(openSidebarGroup === name ? null : name);
   };
 
   const navGroups = [
@@ -93,15 +99,24 @@ export default function Navbar() {
   ];
 
   return (
-    <nav className="sticky top-0 z-50 glass shadow-sm">
+    <nav className="sticky top-0 z-40 glass shadow-sm">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between h-16 items-center">
-          <Link to="/" className="flex items-center space-x-2">
-            <div className="bg-primary p-2 rounded-lg">
-              <BookOpen className="w-6 h-6 text-white" />
-            </div>
-            <span className="text-xl font-display font-bold text-slate-900">StudyTools<span className="text-primary">Hub</span></span>
-          </Link>
+          <div className="flex items-center space-x-4">
+            <button 
+              onClick={() => setIsSidebarOpen(true)} 
+              className="p-2 -ml-2 text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors"
+              aria-label="Open Tools Menu"
+            >
+              <Menu className="w-6 h-6" />
+            </button>
+            <Link to="/" className="flex items-center space-x-2">
+              <div className="bg-primary p-2 rounded-lg">
+                <BookOpen className="w-6 h-6 text-white" />
+              </div>
+              <span className="text-xl font-display font-bold text-slate-900 hidden sm:block">StudyTools<span className="text-primary">Hub</span></span>
+            </Link>
+          </div>
 
           {/* Desktop Nav */}
           <div className="hidden lg:flex items-center space-x-8">
@@ -207,10 +222,13 @@ export default function Navbar() {
             <Home className="w-6 h-6" />
             <span className="text-[10px] font-bold uppercase tracking-tighter">Home</span>
           </Link>
-          <Link to="/tools" className={`flex flex-col items-center space-y-1 ${location.pathname === '/tools' ? 'text-primary' : 'text-slate-400'}`}>
+          <button 
+            onClick={() => setIsSidebarOpen(true)}
+            className={`flex flex-col items-center space-y-1 ${isSidebarOpen ? 'text-primary' : 'text-slate-400'}`}
+          >
             <Wrench className="w-6 h-6" />
             <span className="text-[10px] font-bold uppercase tracking-tighter">Tools</span>
-          </Link>
+          </button>
           <Link to="/dashboard" className={`flex flex-col items-center space-y-1 ${location.pathname === '/dashboard' ? 'text-primary' : 'text-slate-400'}`}>
             <LayoutDashboard className="w-6 h-6" />
             <span className="text-[10px] font-bold uppercase tracking-tighter">Panel</span>
@@ -224,6 +242,95 @@ export default function Navbar() {
           </button>
         </div>
       </div>
+
+      {/* Left Sidebar Drawer for Tools */}
+      <AnimatePresence>
+        {isSidebarOpen && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setIsSidebarOpen(false)}
+              className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50"
+            />
+            <motion.div
+              initial={{ x: '-100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '-100%' }}
+              transition={{ type: 'spring', damping: 25, stiffness: 200 }}
+              className="fixed top-0 left-0 bottom-0 w-[280px] sm:w-[320px] bg-white z-50 shadow-2xl flex flex-col overflow-hidden"
+            >
+              <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+                <div className="flex items-center space-x-2">
+                  <div className="bg-primary p-2 rounded-lg">
+                    <BookOpen className="w-5 h-5 text-white" />
+                  </div>
+                  <span className="text-lg font-display font-bold text-slate-900">All Tools</span>
+                </div>
+                <button 
+                  onClick={() => setIsSidebarOpen(false)}
+                  className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              
+              <div className="flex-1 overflow-y-auto p-4 space-y-6">
+                {navGroups.map((group) => (
+                  <div key={group.name} className="space-y-2">
+                    <button
+                      onClick={() => toggleSidebarGroup(group.name)}
+                      className="w-full flex items-center justify-between p-2 text-slate-800 hover:bg-slate-50 rounded-xl transition-colors group"
+                    >
+                      <div className="flex items-center space-x-3">
+                        <div className="p-2 bg-slate-100 rounded-lg group-hover:bg-primary/10 group-hover:text-primary transition-colors">
+                          <group.icon className="w-4 h-4" />
+                        </div>
+                        <span className="font-bold">{group.name}</span>
+                      </div>
+                      {openSidebarGroup === group.name ? <ChevronUp className="w-4 h-4 text-slate-400" /> : <ChevronDown className="w-4 h-4 text-slate-400" />}
+                    </button>
+                    
+                    <AnimatePresence>
+                      {openSidebarGroup === group.name && (
+                        <motion.div
+                          initial={{ height: 0, opacity: 0 }}
+                          animate={{ height: 'auto', opacity: 1 }}
+                          exit={{ height: 0, opacity: 0 }}
+                          className="overflow-hidden pl-11 space-y-1"
+                        >
+                          {group.items.map((item) => (
+                            <Link
+                              key={item.name}
+                              to={item.path}
+                              onClick={() => setIsSidebarOpen(false)}
+                              className="flex items-center justify-between py-2.5 pr-2 text-sm text-slate-500 hover:text-primary transition-colors group/item"
+                            >
+                              <span>{item.name}</span>
+                              <ArrowRight className="w-3 h-3 opacity-0 -translate-x-2 group-hover/item:opacity-100 group-hover/item:translate-x-0 transition-all" />
+                            </Link>
+                          ))}
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                ))}
+                
+                <div className="pt-4 border-t border-slate-100">
+                  <Link
+                    to="/tools"
+                    onClick={() => setIsSidebarOpen(false)}
+                    className="flex items-center justify-center w-full py-3 bg-primary/5 text-primary rounded-xl font-bold hover:bg-primary/10 transition-colors"
+                  >
+                    Browse All Tools Directory
+                  </Link>
+                </div>
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
 
       {/* Mobile Nav Bottom Sheet */}
       <AnimatePresence>
@@ -299,51 +406,18 @@ export default function Navbar() {
                     <span className="font-medium">Home</span>
                   </Link>
 
-                  <Link
-                    to="/tools"
-                    onClick={() => setIsOpen(false)}
-                    className="flex items-center space-x-4 px-4 py-3 text-slate-600 hover:bg-slate-50 rounded-xl transition-colors"
+                  <button
+                    onClick={() => {
+                      setIsOpen(false);
+                      setIsSidebarOpen(true);
+                    }}
+                    className="w-full flex items-center space-x-4 px-4 py-3 text-slate-600 hover:bg-slate-50 rounded-xl transition-colors"
                   >
                     <Wrench className="w-5 h-5" />
                     <span className="font-medium">Explore Tools</span>
-                  </Link>
+                  </button>
 
-                  {navGroups.map((group) => (
-                    <div key={group.name} className="space-y-1">
-                      <button
-                        onClick={() => toggleDropdown(group.name)}
-                        className="w-full flex items-center justify-between px-4 py-3 text-slate-600 hover:bg-slate-50 rounded-xl transition-colors"
-                      >
-                        <div className="flex items-center space-x-4">
-                          <group.icon className="w-5 h-5" />
-                          <span className="font-medium">{group.name}</span>
-                        </div>
-                        {openDropdown === group.name ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                      </button>
-                      <AnimatePresence>
-                        {openDropdown === group.name && (
-                          <motion.div
-                            initial={{ height: 0, opacity: 0 }}
-                            animate={{ height: 'auto', opacity: 1 }}
-                            exit={{ height: 0, opacity: 0 }}
-                            className="overflow-hidden pl-12 space-y-1"
-                          >
-                            {group.items.map((item) => (
-                              <Link
-                                key={item.name}
-                                to={item.path}
-                                onClick={() => setIsOpen(false)}
-                                className="block py-2 text-sm text-slate-500 hover:text-primary transition-colors"
-                              >
-                                {item.name}
-                              </Link>
-                            ))}
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
-                    </div>
-                  ))}
-
+                  {/* Remove the redundant navGroups from the bottom sheet since they are now in the sidebar */}
                   <Link
                     to="/api"
                     onClick={() => setIsOpen(false)}

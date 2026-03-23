@@ -15,6 +15,7 @@ export async function recordDownload(userId: string, toolName: string, fileName:
   try {
     const downloadsRef = collection(db, `users/${userId}/downloads`);
     await addDoc(downloadsRef, {
+      userId,
       toolName,
       fileName,
       downloadedAt: serverTimestamp(),

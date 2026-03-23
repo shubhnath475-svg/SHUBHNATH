@@ -180,7 +180,7 @@ export default function PdfTools() {
         isOpen={isPaymentOpen}
         onClose={() => setIsPaymentOpen(false)}
         onSuccess={() => {
-          alert("Payment Successful! You are now a Premium member.");
+          console.log("Payment Successful! You are now a Premium member.");
         }}
         amount={20}
         planName="Premium Plan (Monthly)"

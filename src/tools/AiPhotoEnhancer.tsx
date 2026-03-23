@@ -19,12 +19,42 @@ export default function AiPhotoEnhancer() {
   };
 
   const handleEnhance = () => {
+    if (!image) return;
     setLoading(true);
-    // Simulate AI enhancement
-    setTimeout(() => {
-      setEnhanced(image);
+    
+    // Use canvas to apply enhancement filters
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = img.width;
+      canvas.height = img.height;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        // Apply enhancement: increase contrast, brightness, and saturation
+        ctx.filter = 'contrast(1.15) brightness(1.05) saturate(1.2)';
+        ctx.drawImage(img, 0, 0);
+        
+        // Add a slight unsharp mask effect by drawing a slightly blurred, inverted version with overlay or just stick to basic filters
+        // Basic filters are usually enough for a noticeable "enhancement"
+        
+        const enhancedDataUrl = canvas.toDataURL('image/jpeg', 0.95);
+        setEnhanced(enhancedDataUrl);
+      } else {
+        setEnhanced(image); // Fallback
+      }
       setLoading(false);
-    }, 2000);
+    };
+    img.src = image;
+  };
+
+  const handleDownload = () => {
+    if (!enhanced) return;
+    const link = document.createElement('a');
+    link.href = enhanced;
+    link.download = 'enhanced-photo.jpg';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
   };
 
   return (
@@ -87,6 +117,7 @@ export default function AiPhotoEnhancer() {
                 </button>
               ) : (
                 <button 
+                  onClick={handleDownload}
                   className="px-12 py-4 bg-accent text-white rounded-xl font-bold hover:bg-emerald-600 shadow-lg shadow-accent/20 transition-all flex items-center justify-center"
                 >
                   <Download className="w-5 h-5 mr-2" /> Download Enhanced

@@ -105,7 +105,7 @@ export default function Pricing() {
           isOpen={isPaymentOpen}
           onClose={() => setIsPaymentOpen(false)}
           onSuccess={() => {
-            alert(`Payment Successful! You are now subscribed to the ${selectedPlan.name} plan.`);
+            console.log(`Payment Successful! You are now subscribed to the ${selectedPlan.name} plan.`);
           }}
           amount={selectedPlan.price}
           planName={`${selectedPlan.name} Plan`}

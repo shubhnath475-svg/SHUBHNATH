@@ -10,6 +10,8 @@ import { useFirebase } from '../context/FirebaseContext';
 import { motion, AnimatePresence } from 'motion/react';
 import { GoogleGenAI } from "@google/genai";
 
+import MockRazorpay from '../components/MockRazorpay';
+
 declare global {
   interface Window {
     Razorpay: any;
@@ -48,6 +50,7 @@ export default function ResumeBuilder() {
   const [isImproving, setIsImproving] = useState<string | null>(null);
   const [unlockedTemplates, setUnlockedTemplates] = useState<TemplateId[]>(['basic']);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [showMockRazorpay, setShowMockRazorpay] = useState(false);
   const [selectedTemplateToUnlock, setSelectedTemplateToUnlock] = useState<TemplateMetadata | null>(null);
   const [paymentStatus, setPaymentStatus] = useState<'ready' | 'missing_key' | 'loading_sdk'>('loading_sdk');
   const [showPrintPreview, setShowPrintPreview] = useState(false);
@@ -154,7 +157,7 @@ export default function ResumeBuilder() {
       
       ctx.putImageData(imageData, 0, 0);
       setPersonal({ ...personal, photo: canvas.toDataURL() });
-      alert("AI Background removal complete! (Optimized for light backgrounds)");
+      console.log("AI Background removal complete! (Optimized for light backgrounds)");
     };
   };
 
@@ -648,7 +651,7 @@ export default function ResumeBuilder() {
       setActiveTemplate(template.id);
     } else {
       if (!user) {
-        alert("Please login to unlock premium templates.");
+        console.warn("Please login to unlock premium templates.");
         return;
       }
       setSelectedTemplateToUnlock(template);
@@ -666,20 +669,8 @@ export default function ResumeBuilder() {
 
     // If SDK is missing or key is dummy, offer a "Demo Unlock" for convenience
     if (typeof window.Razorpay === 'undefined' || razorpayKey === 'rzp_test_dummy' || razorpayKey === 'YOUR_RAZORPAY_KEY_ID') {
-      const isDemo = razorpayKey === 'rzp_test_dummy' || razorpayKey === 'YOUR_RAZORPAY_KEY_ID';
-      const message = typeof window.Razorpay === 'undefined' 
-        ? "Razorpay SDK is not loading (check your internet or ad-blocker)." 
-        : "You haven't configured a real Razorpay Key ID yet.";
-      
-      const confirmUnlock = window.confirm(`${message}\n\nWould you like to "Demo Unlock" this template for testing purposes? (This simulates a successful payment)`);
-      
-      if (confirmUnlock) {
-        const newUnlocked = [...unlockedTemplates, selectedTemplateToUnlock.id];
-        saveUnlocked(newUnlocked);
-        setActiveTemplate(selectedTemplateToUnlock.id);
-        setShowPaymentModal(false);
-        setSelectedTemplateToUnlock(null);
-      }
+      setShowPaymentModal(false);
+      setShowMockRazorpay(true);
       return;
     }
 
@@ -716,12 +707,11 @@ export default function ResumeBuilder() {
     try {
       const rzp = new window.Razorpay(options);
       rzp.on('payment.failed', function (response: any) {
-        alert("Payment failed: " + response.error.description);
+        console.error("Payment failed: " + response.error.description);
       });
       rzp.open();
     } catch (err) {
       console.error("Razorpay Error:", err);
-      alert("Could not open payment gateway. Please check your API Key format.");
     }
   };
 
@@ -1244,6 +1234,21 @@ export default function ResumeBuilder() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      <MockRazorpay 
+        isOpen={showMockRazorpay}
+        onClose={() => setShowMockRazorpay(false)}
+        onSuccess={() => {
+          if (selectedTemplateToUnlock) {
+            const newUnlocked = [...unlockedTemplates, selectedTemplateToUnlock.id];
+            saveUnlocked(newUnlocked);
+            setActiveTemplate(selectedTemplateToUnlock.id);
+            setSelectedTemplateToUnlock(null);
+          }
+        }}
+        amount={selectedTemplateToUnlock?.price || 0}
+        planName={`Unlock ${selectedTemplateToUnlock?.name || 'Template'}`}
+      />
     </div>
   );
 }

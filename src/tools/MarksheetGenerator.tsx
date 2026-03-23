@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { GraduationCap, Download, Plus, Trash2, Calculator } from 'lucide-react';
+import { GraduationCap, Download, Plus, Trash2, Calculator, Loader2 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { generatePdf } from '../utils/pdf';
 import { useFirebase } from '../context/FirebaseContext';
@@ -7,6 +7,7 @@ import { recordDownload } from '../firebase';
 
 export default function MarksheetGenerator() {
   const { user } = useFirebase();
+  const [isDownloading, setIsDownloading] = useState(false);
   const [details, setDetails] = useState({
     schoolName: 'UDAY NARAYAN SIKSHAN SANSTHAN',
     affiliation: 'Affiliated To : CBSE Board / Affiliation No : 2512A4S200',
@@ -61,11 +62,19 @@ export default function MarksheetGenerator() {
   };
 
   const handleDownload = async () => {
-    generatePdf('marksheet-preview', 'marksheet');
-    
-    if (user) {
-      const fileName = `${details.studentName || 'Student'}_Marksheet.pdf`;
-      await recordDownload(user.uid, 'Marksheet Generator', fileName);
+    try {
+      setIsDownloading(true);
+      await generatePdf('marksheet-preview', `${details.studentName || 'Student'}_Marksheet`);
+      
+      if (user) {
+        const fileName = `${details.studentName || 'Student'}_Marksheet.pdf`;
+        await recordDownload(user.uid, 'Marksheet Generator', fileName);
+      }
+    } catch (error) {
+      console.error("Download failed:", error);
+      // alert("Failed to generate PDF. If you uploaded an image, try using a different one or wait a moment.");
+    } finally {
+      setIsDownloading(false);
     }
   };
 
@@ -326,9 +335,14 @@ export default function MarksheetGenerator() {
 
           <button 
             onClick={handleDownload}
-            className="w-full py-4 bg-primary text-white rounded-xl font-bold hover:bg-secondary shadow-lg shadow-primary/20 transition-all flex items-center justify-center"
+            disabled={isDownloading}
+            className="w-full py-4 bg-primary text-white rounded-xl font-bold hover:bg-secondary shadow-lg shadow-primary/20 transition-all flex items-center justify-center disabled:opacity-70 disabled:cursor-not-allowed"
           >
-            <Download className="w-5 h-5 mr-2" /> Download Marksheet PDF
+            {isDownloading ? (
+              <><Loader2 className="w-5 h-5 mr-2 animate-spin" /> Generating PDF...</>
+            ) : (
+              <><Download className="w-5 h-5 mr-2" /> Download Marksheet PDF</>
+            )}
           </button>
         </div>
 
@@ -341,7 +355,11 @@ export default function MarksheetGenerator() {
             {/* Header */}
             <div className="flex items-start justify-between mb-4">
               <div className="w-24 h-24 bg-slate-100 rounded-full flex items-center justify-center border-2 border-primary overflow-hidden">
-                <img src={details.logo || "https://picsum.photos/seed/school-logo/100/100"} alt="Logo" className="w-full h-full object-cover" />
+                {details.logo ? (
+                  <img src={details.logo} alt="Logo" className="w-full h-full object-cover" crossOrigin="anonymous" />
+                ) : (
+                  <GraduationCap className="w-12 h-12 text-slate-300" />
+                )}
               </div>
               <div className="flex-1 text-center px-4">
                 <h2 className="text-3xl font-bold text-slate-900 mb-1">{details.schoolName}</h2>
@@ -355,7 +373,11 @@ export default function MarksheetGenerator() {
                 </div>
               </div>
               <div className="w-24 h-28 border-2 border-slate-200 flex items-center justify-center overflow-hidden bg-slate-50">
-                <img src={details.photo || "https://picsum.photos/seed/student/100/120"} alt="Student" className="w-full h-full object-cover" />
+                {details.photo ? (
+                  <img src={details.photo} alt="Student" className="w-full h-full object-cover" crossOrigin="anonymous" />
+                ) : (
+                  <div className="text-xs text-slate-400 text-center px-2">Student Photo</div>
+                )}
               </div>
             </div>
 
@@ -479,9 +501,11 @@ export default function MarksheetGenerator() {
             </div>
 
             {/* Watermark background */}
-            <div className="absolute inset-0 flex items-center justify-center opacity-[0.03] pointer-events-none">
-              <img src="https://picsum.photos/seed/school-logo/800/800" alt="Watermark" className="w-[80%] grayscale" />
-            </div>
+            {details.logo && (
+              <div className="absolute inset-0 flex items-center justify-center opacity-[0.03] pointer-events-none">
+                <img src={details.logo} alt="Watermark" className="w-[80%] grayscale" crossOrigin="anonymous" />
+              </div>
+            )}
           </div>
         </div>
       </div>

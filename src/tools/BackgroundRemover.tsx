@@ -16,7 +16,7 @@ export default function BackgroundRemover() {
     const file = e.target.files?.[0];
     if (file) {
       if (file.size > 5 * 1024 * 1024) {
-        alert('File size too large. Please upload an image under 5MB.');
+        console.warn('File size too large. Please upload an image under 5MB.');
         return;
       }
       const reader = new FileReader();
